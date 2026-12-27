@@ -44,6 +44,18 @@ public class CronExpressionDescriptorTest {
     }
 
     @Test
+    public void testMinuteStepsWithinHourRange() throws Exception {
+        Assert.assertEquals("Every minute, between 8:00 AM and 5:59 PM",
+                CronExpressionDescriptor.getDescription("*/1 8-17 * * *"));
+        Assert.assertEquals("Every 5 minutes, between 8:00 AM and 5:55 PM",
+                CronExpressionDescriptor.getDescription("0 */5 8-17 ? * *"));
+        Assert.assertEquals("Every 7 minutes, between 11:00 and 17:56",
+                CronExpressionDescriptor.getDescription("*/7 11-17 * * *", Options.twentyFourHour()));
+        Assert.assertEquals("Every 5 minutes, minutes 03 through 30 past the hour, between 11:03 AM and 12:28 PM",
+                CronExpressionDescriptor.getDescription("3-30/5 11-12 * * *"));
+    }
+
+    @Test
     public void testEveryHour() throws Exception {
         Assert.assertEquals("Every hour", CronExpressionDescriptor.getDescription("0 0 * * * ?"));
         Assert.assertEquals("Every hour", CronExpressionDescriptor.getDescription("0 0 0/1 * * ?"));
