@@ -20,6 +20,9 @@ public class CronExpressionDescriptor {
     private static final Logger LOG = LoggerFactory.getLogger(CronExpressionDescriptor.class);
     private static final char[] specialCharacters = new char[] { '/', '-', ',', '*' };
 
+    private static final Pattern HOUR_RANGE = Pattern.compile("([0-9]{1,2})-([0-9]{1,2})");
+    private static final Pattern MINUTE_STEP = Pattern.compile("(?:[*]|([0-9]{1,2})(?:-([0-9]{1,2}))?)/([0-9]{1,2})");
+
     private CronExpressionDescriptor() {
     }
 
@@ -174,6 +177,25 @@ public class CronExpressionDescriptor {
         return new HoursDescriptionBuilder(opts).getSegmentDescription(expressionParts[2], I18nMessages.get("every_hour"));
     }
 
+    private static String getHoursForTimeOfDay(String[] expressionParts, Options opts) {
+        Matcher hours = HOUR_RANGE.matcher(expressionParts[2]);
+        // ExpressionParser normalises */1 to *.
+        Matcher minutes = MINUTE_STEP.matcher("*".equals(expressionParts[1]) ? "*/1" : expressionParts[1]);
+        if (expressionParts[0].isEmpty() && hours.matches() && minutes.matches()) {
+            int first = minutes.group(1) == null ? 0 : Integer.parseInt(minutes.group(1));
+            int end = minutes.group(2) == null ? 59 : Integer.parseInt(minutes.group(2));
+            int step = Integer.parseInt(minutes.group(3));
+            if (step > 0 && first <= end && end < 60) {
+                // The last run can fall before the end of the minute range.
+                int last = first + (end - first) / step * step;
+                return MessageFormat.format(I18nMessages.get("between_x_and_y"),
+                        DateAndTimeUtils.formatTime(hours.group(1), String.valueOf(first), opts),
+                        DateAndTimeUtils.formatTime(hours.group(2), String.valueOf(last), opts));
+            }
+        }
+        return getHoursDescription(expressionParts, opts);
+    }
+
     /**
      * @param expressionParts
      * @return
@@ -217,7 +239,7 @@ public class CronExpressionDescriptor {
         } else {
             String secondsDescription = getSecondsDescription(expressionParts, opts);
             String minutesDescription = getMinutesDescription(expressionParts, opts);
-            String hoursDescription = getHoursDescription(expressionParts, opts);
+            String hoursDescription = getHoursForTimeOfDay(expressionParts, opts);
             description.append(secondsDescription);
             if (description.length() > 0 && StringUtils.isNotEmpty(minutesDescription)) {
                 description.append(", ");
